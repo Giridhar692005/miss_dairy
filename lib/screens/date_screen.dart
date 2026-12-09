@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -109,7 +109,7 @@ class _DateScreenState extends State<DateScreen> {
     setState(() {
       isTranscribing = true;
     });
-
+     debugPrint('Sending $path to ${TranscriptionService.serverUrl}');
     try {
       TranscriptionResult result = await transcriptionService.transcribe(path);
       if (!mounted) return;
@@ -122,6 +122,7 @@ class _DateScreenState extends State<DateScreen> {
       }
       detectedLanguage = result.language;
     } catch (e) {
+      debugPrint('Transcription error: $e');
       if (!mounted) return;
       _showMessage('Transcription failed: $e');
     }

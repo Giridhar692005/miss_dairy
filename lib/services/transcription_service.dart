@@ -9,7 +9,7 @@ class TranscriptionResult {
 }
 
 class TranscriptionService {
-  static const String serverUrl = 'http://127.0.0.1:5000/transcribe';
+    static const String serverUrl = 'http://127.0.0.1:5000/transcribe';
 
   Future<TranscriptionResult> transcribe(String audioPath) async {
     http.MultipartRequest request = http.MultipartRequest(
