@@ -39,6 +39,9 @@ dependencies:
   path: ^1.9.1
   table_calendar: ^3.3.0
   intl: ^0.20.3
+  record: ^7.2.0
+  http: ^1.6.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

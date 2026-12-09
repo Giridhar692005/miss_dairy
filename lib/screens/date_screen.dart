@@ -1,7 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import '../database/diary_database.dart';
 import '../models/diary_entry.dart';
+import '../services/transcription_service.dart';
 
 class DateScreen extends StatefulWidget {
   final String date; // "2026-12-09"
@@ -14,8 +19,15 @@ class DateScreen extends StatefulWidget {
 
 class _DateScreenState extends State<DateScreen> {
   DiaryDatabase db = DiaryDatabase();
+  TranscriptionService transcriptionService = TranscriptionService();
+  AudioRecorder recorder = AudioRecorder();
+
   DiaryEntry? existingEntry;
   bool isLoading = true;
+  bool isRecording = false;
+  bool isTranscribing = false;
+  String detectedLanguage = '';
+
   TextEditingController summaryController = TextEditingController();
   TextEditingController transcriptController = TextEditingController();
 
@@ -27,6 +39,7 @@ class _DateScreenState extends State<DateScreen> {
 
   @override
   void dispose() {
+    recorder.dispose();
     summaryController.dispose();
     transcriptController.dispose();
     super.dispose();
@@ -45,15 +58,92 @@ class _DateScreenState extends State<DateScreen> {
     });
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _toggleRecording() async {
+    if (isRecording) {
+      await _stopAndTranscribe();
+    } else {
+      await _startRecording();
+    }
+  }
+
+  Future<void> _startRecording() async {
+    bool allowed = await recorder.hasPermission();
+    if (!allowed) {
+      if (!mounted) return;
+      _showMessage('Microphone permission denied');
+      return;
+    }
+
+    Directory folder = await getTemporaryDirectory();
+    String path = p.join(folder.path, 'recording.m4a');
+
+    await recorder.start(
+      const RecordConfig(encoder: AudioEncoder.aacLc),
+      path: path,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      isRecording = true;
+    });
+  }
+
+  Future<void> _stopAndTranscribe() async {
+    String? path = await recorder.stop();
+    if (!mounted) return;
+    setState(() {
+      isRecording = false;
+    });
+
+    if (path == null) {
+      _showMessage('Recording failed');
+      return;
+    }
+
+    setState(() {
+      isTranscribing = true;
+    });
+
+    try {
+      TranscriptionResult result = await transcriptionService.transcribe(path);
+      if (!mounted) return;
+
+      String oldText = transcriptController.text.trim();
+      if (oldText.isEmpty) {
+        transcriptController.text = result.text;
+      } else {
+        transcriptController.text = '$oldText ${result.text}';
+      }
+      detectedLanguage = result.language;
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Transcription failed: $e');
+    }
+
+    if (!mounted) return;
+    setState(() {
+      isTranscribing = false;
+    });
+  }
+
   Future<void> _saveEntry() async {
     String transcript = transcriptController.text.trim();
     String summary = summaryController.text.trim();
 
     if (transcript.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Write something first')),
-      );
+      _showMessage('Write or record something first');
       return;
+    }
+
+    String language = existingEntry?.language ?? 'en';
+    if (detectedLanguage.isNotEmpty) {
+      language = detectedLanguage;
     }
 
     String now = DateTime.now().toIso8601String();
@@ -61,7 +151,7 @@ class _DateScreenState extends State<DateScreen> {
       date: widget.date,
       transcript: transcript,
       summary: summary,
-      language: existingEntry?.language ?? 'en',
+      language: language,
       createdAt: existingEntry?.createdAt ?? now,
       updatedAt: now,
     );
@@ -95,6 +185,10 @@ class _DateScreenState extends State<DateScreen> {
             ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: isTranscribing ? null : _toggleRecording,
+        child: Icon(isRecording ? Icons.stop : Icons.mic),
+      ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -102,6 +196,8 @@ class _DateScreenState extends State<DateScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (isRecording) const Text('Recording... tap stop when done'),
+                  if (isTranscribing) const Text('Transcribing...'),
                   const Text('Summary'),
                   const SizedBox(height: 8),
                   TextField(
@@ -129,6 +225,7 @@ class _DateScreenState extends State<DateScreen> {
                       child: const Text('Save'),
                     ),
                   ),
+                  const SizedBox(height: 80),
                 ],
               ),
             ),
