@@ -9,6 +9,7 @@ import '../models/diary_entry.dart';
 import '../services/transcription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ruled_paper.dart';
+import '../services/diary_generation_service.dart';
 
 class DateScreen extends StatefulWidget {
   final String date; // "2026-12-09"
@@ -23,6 +24,8 @@ class _DateScreenState extends State<DateScreen> {
   DiaryDatabase db = DiaryDatabase();
   TranscriptionService transcriptionService = TranscriptionService();
   AudioRecorder recorder = AudioRecorder();
+  DiaryGenerationService diaryGenerationService =
+    DiaryGenerationService();
 
   DiaryEntry? existingEntry;
   bool isLoading = true;
@@ -32,6 +35,9 @@ class _DateScreenState extends State<DateScreen> {
 
   TextEditingController summaryController = TextEditingController();
   TextEditingController transcriptController = TextEditingController();
+  TextEditingController diaryEntryController = TextEditingController();
+
+bool isGeneratingDiary = false;
 
   @override
   void initState() {
@@ -44,6 +50,7 @@ class _DateScreenState extends State<DateScreen> {
     recorder.dispose();
     summaryController.dispose();
     transcriptController.dispose();
+    diaryEntryController.dispose();
     super.dispose();
   }
 
@@ -55,6 +62,7 @@ class _DateScreenState extends State<DateScreen> {
       if (entry != null) {
         summaryController.text = entry.summary;
         transcriptController.text = entry.transcript;
+        diaryEntryController.text = entry.diaryEntry;
       }
       isLoading = false;
     });
@@ -137,7 +145,45 @@ class _DateScreenState extends State<DateScreen> {
       isTranscribing = false;
     });
   }
+  Future<void> _generateDiary() async {
+  String transcript = transcriptController.text.trim();
 
+  if (transcript.isEmpty) {
+    _showMessage('Record or write something first');
+    return;
+  }
+
+  setState(() {
+    isGeneratingDiary = true;
+  });
+
+  try {
+    String generatedEntry =
+        await diaryGenerationService.generateDiaryEntry(
+      transcript: transcript,
+      language: existingEntry?.language ??
+          (detectedLanguage.isNotEmpty ? detectedLanguage : 'auto'),
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      diaryEntryController.text = generatedEntry;
+    });
+
+    _showMessage('Your diary entry is ready!');
+  } catch (e) {
+    if (!mounted) return;
+    _showMessage('Diary generation failed: $e');
+    debugPrint('Gemini error: $e');
+  } finally {
+    if (mounted) {
+      setState(() {
+        isGeneratingDiary = false;
+      });
+    }
+  }
+}
   Future<void> _saveEntry() async {
     String transcript = transcriptController.text.trim();
     String summary = summaryController.text.trim();
@@ -156,6 +202,7 @@ class _DateScreenState extends State<DateScreen> {
     DiaryEntry entry = DiaryEntry(
       date: widget.date,
       transcript: transcript,
+      diaryEntry: diaryEntryController.text.trim(),
       summary: summary,
       language: language,
       createdAt: existingEntry?.createdAt ?? now,
@@ -287,6 +334,75 @@ class _DateScreenState extends State<DateScreen> {
                   ),
                   const SizedBox(height: 20),
                   RuledPaper(controller: transcriptController),
+                  const SizedBox(height: 16),
+
+SizedBox(
+  width: double.infinity,
+  child: ElevatedButton.icon(
+    onPressed: isGeneratingDiary ? null : _generateDiary,
+    icon: isGeneratingDiary
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.paper,
+            ),
+          )
+        : const Icon(Icons.auto_awesome),
+    label: Text(
+      isGeneratingDiary ? 'Writing your diary...' : 'Generate Diary',
+      style: AppTheme.heading(
+        size: 16,
+        color: AppColors.paper,
+      ),
+    ),
+    style: ElevatedButton.styleFrom(
+      backgroundColor: AppColors.leather,
+      foregroundColor: AppColors.paper,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+    ),
+  ),
+),
+
+Container(
+  padding: const EdgeInsets.all(12),
+  decoration: BoxDecoration(
+    color: AppColors.paperDark,
+    borderRadius: BorderRadius.circular(10),
+  ),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Your Diary',
+        style: AppTheme.heading(
+          size: 18,
+          color: AppColors.leather,
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: diaryEntryController,
+        maxLines: null,
+        minLines: 6,
+        cursorColor: AppColors.leather,
+        style: AppTheme.handwriting(size: 18),
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          hintText: 'Your Gemini-generated diary will appear here...',
+          hintStyle: AppTheme.handwriting(
+            size: 16,
+            color: AppColors.line,
+          ),
+        ),
+      ),
+    ],
+  ),
+),
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
