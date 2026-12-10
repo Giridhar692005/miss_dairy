@@ -7,6 +7,8 @@ import 'package:record/record.dart';
 import '../database/diary_database.dart';
 import '../models/diary_entry.dart';
 import '../services/transcription_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ruled_paper.dart';
 
 class DateScreen extends StatefulWidget {
   final String date; // "2026-12-09"
@@ -58,9 +60,12 @@ class _DateScreenState extends State<DateScreen> {
     });
   }
 
-  void _showMessage(String message) {
+    void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        backgroundColor: AppColors.ink,
+        content: Text(message, style: AppTheme.handwriting(size: 16, color: AppColors.paper)),
+      ),
     );
   }
 
@@ -168,62 +173,137 @@ class _DateScreenState extends State<DateScreen> {
     Navigator.pop(context);
   }
 
-  String _titleText() {
-    DateTime day = DateTime.parse(widget.date);
-    return DateFormat('EEEE, d MMMM yyyy').format(day);
-  }
-
-  @override
+    @override
   Widget build(BuildContext context) {
+    DateTime day = DateTime.parse(widget.date);
+    String dayNumber = DateFormat('d').format(day);
+    String weekday = DateFormat('EEEE').format(day);
+    String monthYear = DateFormat('MMMM yyyy').format(day);
+
     return Scaffold(
+      backgroundColor: AppColors.paper,
       appBar: AppBar(
-        title: Text(_titleText()),
+        backgroundColor: AppColors.paper,
+        foregroundColor: AppColors.ink,
+        elevation: 0,
         actions: [
           if (existingEntry != null)
             IconButton(
-              icon: const Icon(Icons.delete),
+              icon: const Icon(Icons.delete_outline),
+              color: AppColors.red,
               onPressed: _deleteEntry,
             ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        backgroundColor: isRecording ? AppColors.red : AppColors.leather,
+        foregroundColor: AppColors.paper,
+        shape: const CircleBorder(),
         onPressed: isTranscribing ? null : _toggleRecording,
         child: Icon(isRecording ? Icons.stop : Icons.mic),
       ),
       body: isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.leather),
+            )
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isRecording) const Text('Recording... tap stop when done'),
-                  if (isTranscribing) const Text('Transcribing...'),
-                  const Text('Summary'),
+                  Row(
+                    children: [
+                      Text(
+                        dayNumber,
+                        style: AppTheme.heading(
+                          size: 56,
+                          color: AppColors.leather,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(weekday, style: AppTheme.handwriting(size: 20)),
+                          Text(
+                            monthYear,
+                            style: AppTheme.heading(
+                              size: 16,
+                              color: AppColors.inkLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: summaryController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
+                  if (isRecording)
+                    Text(
+                      'Recording... tap stop when done',
+                      style: AppTheme.handwriting(size: 16, color: AppColors.red),
+                    ),
+                  if (isTranscribing)
+                    Text(
+                      'Writing it down...',
+                      style: AppTheme.handwriting(
+                        size: 16,
+                        color: AppColors.inkLight,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.paperDark,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'In short',
+                          style: AppTheme.heading(
+                            size: 14,
+                            color: AppColors.inkLight,
+                          ),
+                        ),
+                        TextField(
+                          controller: summaryController,
+                          maxLines: 3,
+                          minLines: 1,
+                          cursorColor: AppColors.leather,
+                          style: AppTheme.handwriting(size: 18),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: 'One line about your day...',
+                            hintStyle: AppTheme.handwriting(
+                              size: 18,
+                              color: AppColors.line,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('Transcript'),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: transcriptController,
-                    maxLines: 10,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
+                  RuledPaper(controller: transcriptController),
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: _saveEntry,
-                      child: const Text('Save'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.leather,
+                        foregroundColor: AppColors.paper,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        'Save page',
+                        style: AppTheme.heading(size: 16, color: AppColors.paper),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 80),

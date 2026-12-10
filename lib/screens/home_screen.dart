@@ -3,6 +3,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../database/diary_database.dart';
 import '../database/sample_data.dart';
 import 'date_screen.dart';
+import '../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -84,35 +85,113 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Miss Diary')),
-      body: Column(
-        children: [
-          TableCalendar(
-            firstDay: DateTime(2020, 1, 1),
-            lastDay: DateTime(2100, 12, 31),
-            focusedDay: focusedDay,
-            calendarFormat: CalendarFormat.month,
-            headerStyle: const HeaderStyle(
-              formatButtonVisible: false,
-              titleCentered: true,
-            ),
-            selectedDayPredicate: _isSelected,
-            eventLoader: _getEventsForDay,
-            onDaySelected: _onDaySelected,
-          ),
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Tap a day to open its entry'),
-          ),
-            if (errorText != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                errorText!,
-                style: const TextStyle(color: Colors.red),
+      backgroundColor: AppColors.paper,
+      appBar: AppBar(
+        backgroundColor: AppColors.paper,
+        elevation: 0,
+        centerTitle: true,
+        title: Text('Miss Diary', style: AppTheme.heading(size: 26)),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBF6EA),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.line),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x22000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: TableCalendar(
+                firstDay: DateTime(2020, 1, 1),
+                lastDay: DateTime(2100, 12, 31),
+                focusedDay: focusedDay,
+                calendarFormat: CalendarFormat.month,
+                selectedDayPredicate: _isSelected,
+                eventLoader: _getEventsForDay,
+                onDaySelected: _onDaySelected,
+                headerStyle: HeaderStyle(
+                  formatButtonVisible: false,
+                  titleCentered: true,
+                  titleTextStyle: AppTheme.heading(size: 20),
+                  leftChevronIcon: const Icon(
+                    Icons.chevron_left,
+                    color: AppColors.leather,
+                  ),
+                  rightChevronIcon: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.leather,
+                  ),
+                ),
+                daysOfWeekStyle: DaysOfWeekStyle(
+                  weekdayStyle: AppTheme.handwriting(
+                    size: 14,
+                    color: AppColors.inkLight,
+                  ),
+                  weekendStyle: AppTheme.handwriting(
+                    size: 14,
+                    color: AppColors.red,
+                  ),
+                ),
+                calendarStyle: CalendarStyle(
+                  defaultTextStyle: AppTheme.handwriting(size: 17),
+                  weekendTextStyle: AppTheme.handwriting(size: 17),
+                  outsideTextStyle: AppTheme.handwriting(
+                    size: 17,
+                    color: AppColors.line,
+                  ),
+                  todayDecoration: BoxDecoration(
+                    color: Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.leather, width: 1.5),
+                  ),
+                  todayTextStyle: AppTheme.handwriting(
+                    size: 17,
+                    color: AppColors.leather,
+                    weight: FontWeight.bold,
+                  ),
+                  selectedDecoration: const BoxDecoration(
+                    color: AppColors.leather,
+                    shape: BoxShape.circle,
+                  ),
+                  selectedTextStyle: AppTheme.handwriting(
+                    size: 17,
+                    color: AppColors.paper,
+                  ),
+                  markerDecoration: const BoxDecoration(
+                    color: AppColors.red,
+                    shape: BoxShape.circle,
+                  ),
+                  markersMaxCount: 1,
+                  markerSize: 6,
+                ),
               ),
             ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                '${entryDates.length} pages written',
+                style: AppTheme.handwriting(size: 18, color: AppColors.inkLight),
+              ),
+            ),
+            if (errorText != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  errorText!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
