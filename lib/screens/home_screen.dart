@@ -4,6 +4,7 @@ import '../database/diary_database.dart';
 import '../database/sample_data.dart';
 import 'date_screen.dart';
 import '../theme/app_theme.dart';
+import 'security_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -81,6 +82,16 @@ class _HomeScreenState extends State<HomeScreen> {
     // Entry may have been added, edited or deleted, so refresh the dots
     _loadDates();
   }
+    Widget _buildSecurityScreen(BuildContext context) {
+    return const SecurityScreen();
+  }
+
+  Future<void> _openSecurity() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: _buildSecurityScreen),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +102,13 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text('Miss Diary', style: AppTheme.heading(size: 26)),
+                actions: [
+          IconButton(
+            icon: const Icon(Icons.lock_outline),
+            color: AppColors.leather,
+            onPressed: _openSecurity,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
