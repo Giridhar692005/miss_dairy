@@ -13,8 +13,6 @@ import '../theme/app_theme.dart';
 import '../widgets/done_dialog.dart';
 import '../widgets/ruled_paper.dart';
 import '../services/language_preference_service.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 
 
 class DateScreen extends StatefulWidget {
@@ -196,7 +194,7 @@ class _DateScreenState extends State<DateScreen> {
   }
 
 Future<void> _stopAndTranscribe() async {
-  String? path = await recorder.stop();
+  final path = await recorder.stop();
 
   if (!mounted) return;
 
@@ -211,12 +209,8 @@ Future<void> _stopAndTranscribe() async {
     return;
   }
 
-  bool gotText = false;
-
   try {
-    // 1. Get raw transcription from Whisper
-    TranscriptionResult result =
-        await transcriptionService.transcribe(path);
+    final result = await transcriptionService.transcribe(path);
 
     if (result.text.trim().isEmpty) {
       throw Exception('No speech detected');
@@ -224,69 +218,35 @@ Future<void> _stopAndTranscribe() async {
 
     if (!mounted) return;
 
-    // 2. Get user's preferred writing language
+    detectedLanguage = result.language;
+
     final language =
         await LanguagePreferenceService().getLanguage();
 
-    // 3. Convert transcript using Gemini
-    final formatUrl = Uri.parse(
-      TranscriptionService.serverUrl,
-    ).replace(path: '/format-transcript');
-
-    final response = await http.post(
-      formatUrl,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'transcript': result.text,
-        'language': language,
-      }),
-    ).timeout(const Duration(seconds: 120));
-
-    if (response.statusCode != 200) {
-      throw Exception('Formatting failed: ${response.body}');
-    }
-
-    final data = jsonDecode(response.body);
-    final String formattedText = data['transcript'];
-
-    if (formattedText.trim().isEmpty) {
-      throw Exception('Gemini returned an empty transcript');
-    }
-
-    // 4. Add formatted transcript to the text field
-    String oldText = transcriptController.text.trim();
-
-    if (oldText.isEmpty) {
-      transcriptController.text = formattedText;
-    } else {
-      transcriptController.text = '$oldText $formattedText';
-    }
-
-    detectedLanguage = result.language;
-    gotText = true;
-
-  } catch (e) {
-    debugPrint('Transcription/formatting error: $e');
+    final generated =
+        await diaryGenerationService.generateDiaryEntry(
+      transcript: result.text,
+      language: language,
+    );
 
     if (!mounted) return;
 
-    _showMessage('Processing failed: $e');
+    setState(() {
+      transcriptController.text = result.text;
+      diaryEntryController.text = generated;
+      showTranscript = true;
+    });
 
+    await _saveEntry();
+  } catch (e) {
+    debugPrint('Processing error: $e');
+    if (mounted) {
+      _showMessage('Processing failed: $e');
+    }
   } finally {
     if (mounted) {
-      setState(() {
-        isTranscribing = false;
-
-        if (gotText) {
-          showTranscript = true;
-        }
-      });
+      setState(() => isTranscribing = false);
     }
-  }
-
-  if (gotText && mounted) {
-    await _saveEntry();
-    await _askIfDone();
   }
 }
   // ---------- "Is that everything?" and diary generation ----------
