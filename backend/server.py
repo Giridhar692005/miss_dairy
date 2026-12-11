@@ -7,7 +7,7 @@ import os
 app = Flask(__name__)
 
 # "small" is a good balance on CPU. Use "medium" for better accuracy but slower.
-model = WhisperModel("base", device="cpu", compute_type="int8")
+model = WhisperModel("small", device="cpu", compute_type="int8")
 
 
 @app.route("/transcribe", methods=["POST"])

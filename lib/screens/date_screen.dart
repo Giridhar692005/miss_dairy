@@ -268,45 +268,48 @@ setState(() {
     }
   }
 
-  Future<void> _generateDiary() async {
-    String transcript = transcriptController.text.trim();
+ Future<void> _generateDiary() async {
+  String transcript = transcriptController.text.trim();
 
-    if (transcript.isEmpty) {
-      _showMessage('Record or write something first');
-      return;
-    }
+  if (transcript.isEmpty) {
+    _showMessage('Record or write something first');
+    return;
+  }
+
+  setState(() {
+    isGeneratingDiary = true;
+  });
+
+  try {
+    final language =
+        await LanguagePreferenceService().getLanguage();
+
+    final processed = await diaryGenerationService.processDiary(
+      transcript: transcript,
+      language: language,
+    );
+
+    if (!mounted) return;
 
     setState(() {
-      isGeneratingDiary = true;
+      transcriptController.text = processed['transcript']!;
+      diaryEntryController.text = processed['diary_entry']!;
+      showTranscript = false;
     });
 
-    final String language =
-    await LanguagePreferenceService().getLanguage();
-
-    try {
-      String generated = await diaryGenerationService.generateDiaryEntry(
-        transcript: transcript,
-        language: language,
-      );
-
-      if (!mounted) return;
+    await _saveEntry();
+  } catch (e) {
+    if (!mounted) return;
+    _showMessage('Diary generation failed: $e');
+    debugPrint('Gemini error: $e');
+  } finally {
+    if (mounted) {
       setState(() {
-        diaryEntryController.text = generated;
-        showTranscript = false;
+        isGeneratingDiary = false;
       });
-      await _saveEntry();
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage('Diary generation failed: $e');
-      debugPrint('Gemini error: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          isGeneratingDiary = false;
-        });
-      }
     }
   }
+}
 
   void _toggleTranscript() {
     setState(() {
