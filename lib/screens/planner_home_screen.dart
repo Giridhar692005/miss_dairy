@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../database/sample_data.dart';
+import '../theme/app_theme.dart';
+import '../widgets/day_tasks_panel.dart';
+import 'day_plan_screen.dart';
+import 'home_screen.dart';
+import 'planner_calendar_screen.dart';
+import 'security_screen.dart';
+
+class MenuTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const MenuTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFBF6EA),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 30, color: AppColors.leather),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppTheme.heading(size: 17)),
+                  Text(
+                    subtitle,
+                    style: AppTheme.handwriting(size: 15, color: AppColors.inkLight),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.inkLight),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class PlannerHomeScreen extends StatefulWidget {
+  const PlannerHomeScreen({super.key});
+
+  @override
+  State<PlannerHomeScreen> createState() => _PlannerHomeScreenState();
+}
+
+class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
+  // Changing this number rebuilds today's panel so it reloads from the database
+  int refreshCounter = 0;
+
+  String _greeting() {
+    int hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  Widget _buildCalendarScreen(BuildContext context) {
+    return const PlannerCalendarScreen();
+  }
+
+  Widget _buildDiaryScreen(BuildContext context) {
+    return const HomeScreen();
+  }
+
+  Widget _buildSecurityScreen(BuildContext context) {
+    return const SecurityScreen();
+  }
+
+  Widget _buildTomorrowScreen(BuildContext context) {
+    DateTime tomorrow = DateTime.now().add(const Duration(days: 1));
+    return DayPlanScreen(date: formatDate(tomorrow), heading: 'Plan for tomorrow');
+  }
+
+  Future<void> _openScreen(WidgetBuilder builder) async {
+    await Navigator.push(context, MaterialPageRoute(builder: builder));
+    if (!mounted) return;
+    setState(() {
+      refreshCounter = refreshCounter + 1;
+    });
+  }
+
+  void _openCalendar() {
+    _openScreen(_buildCalendarScreen);
+  }
+
+  void _openDiary() {
+    _openScreen(_buildDiaryScreen);
+  }
+
+  void _openSecurity() {
+    _openScreen(_buildSecurityScreen);
+  }
+
+  void _openPlanTomorrow() {
+    _openScreen(_buildTomorrowScreen);
+  }
+
+  void _openRemember() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.ink,
+        content: Text(
+          'Things to remember is coming soon',
+          style: AppTheme.handwriting(size: 16, color: AppColors.paper),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    DateTime now = DateTime.now();
+    String dateTitle = DateFormat('EEEE, d MMMM').format(now);
+
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      appBar: AppBar(
+        backgroundColor: AppColors.paper,
+        elevation: 0,
+        title: Text(dateTitle, style: AppTheme.heading(size: 20)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.calendar_month_outlined),
+            color: AppColors.leather,
+            onPressed: _openCalendar,
+          ),
+          IconButton(
+            icon: const Icon(Icons.lock_outline),
+            color: AppColors.leather,
+            onPressed: _openSecurity,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_greeting(), style: AppTheme.handwriting(size: 22, color: AppColors.inkLight)),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBF6EA),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.line),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x22000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Today's tasks", style: AppTheme.heading(size: 18)),
+                  const SizedBox(height: 10),
+                  DayTasksPanel(
+                    key: ValueKey(refreshCounter),
+                    date: formatDate(now),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            MenuTile(
+              icon: Icons.menu_book,
+              title: 'Enter diary',
+              subtitle: 'Write or speak about your day',
+              onTap: _openDiary,
+            ),
+            MenuTile(
+              icon: Icons.event_note,
+              title: 'Plan tomorrow',
+              subtitle: 'Set up the next day',
+              onTap: _openPlanTomorrow,
+            ),
+            MenuTile(
+              icon: Icons.push_pin_outlined,
+              title: 'Things to remember',
+              subtitle: 'Coming soon',
+              onTap: _openRemember,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -20,7 +20,7 @@ class DiaryDatabase {
 
     return await openDatabase(
       dbPath,
-      version: 2,
+      version: 3,
       onCreate: _createTables,
       onUpgrade: _onUpgrade,
     );
@@ -40,6 +40,7 @@ class DiaryDatabase {
         updated_at TEXT NOT NULL
       )
     ''');
+    await _createTasksTable(db);
   }
 
   // Upgrades existing databases without deleting their data
@@ -53,6 +54,9 @@ class DiaryDatabase {
         ALTER TABLE entries
         ADD COLUMN diary_entry TEXT NOT NULL DEFAULT ''
       ''');
+    }
+    if (oldVersion < 3) {
+      await _createTasksTable(db);
     }
   }
 
@@ -119,5 +123,38 @@ class DiaryDatabase {
       where: 'date = ?',
       whereArgs: [date],
     );
+  }
+    // Finds every entry whose transcript or summary contains the text
+  Future<List<DiaryEntry>> searchEntries(String query) async {
+    Database db = await database;
+    String pattern = '%$query%';
+
+    List<Map<String, dynamic>> rows = await db.query(
+      'entries',
+      where: 'transcript LIKE ? OR summary LIKE ?',
+      whereArgs: [pattern, pattern],
+      orderBy: 'date DESC',
+    );
+
+    List<DiaryEntry> results = [];
+    for (int i = 0; i < rows.length; i++) {
+      results.add(DiaryEntry.fromMap(rows[i]));
+    }
+    return results;
+  }
+    Future<void> _createTasksTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        title TEXT NOT NULL,
+        time TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        note TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX idx_tasks_date ON tasks(date)');
   }
 }

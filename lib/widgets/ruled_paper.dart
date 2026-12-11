@@ -41,8 +41,9 @@ class RuledLinesPainter extends CustomPainter {
 
 class RuledPaper extends StatelessWidget {
   final TextEditingController controller;
+  final String hintText;
 
-  const RuledPaper({super.key, required this.controller});
+  const RuledPaper({super.key, required this.controller,this.hintText = 'Tap the mic or start writing...',});
 
   static const double lineHeight = 36;
   static const double fontSize = 20;
@@ -82,7 +83,7 @@ class RuledPaper extends StatelessWidget {
           decoration: InputDecoration(
             border: InputBorder.none,
             contentPadding: const EdgeInsets.fromLTRB(52, 8, 16, 8),
-            hintText: 'Tap the mic or start writing...',
+            hintText: hintText,
             hintStyle: AppTheme.handwriting(
               size: fontSize,
               color: AppColors.line,

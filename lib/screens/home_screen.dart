@@ -1,3 +1,4 @@
+import 'search_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../database/diary_database.dart';
@@ -92,7 +93,18 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(builder: _buildSecurityScreen),
     );
   }
+    Widget _buildSearchScreen(BuildContext context) {
+    return const SearchScreen();
+  }
 
+  Future<void> _openSearch() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: _buildSearchScreen),
+    );
+    // Entries may have changed while searching
+    _loadDates();
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -101,8 +113,13 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.paper,
         elevation: 0,
         centerTitle: true,
-        title: Text('Miss Diary', style: AppTheme.heading(size: 26)),
-                actions: [
+        title: Text('My Diary', style: AppTheme.heading(size: 26)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            color: AppColors.leather,
+            onPressed: _openSearch,
+          ),
           IconButton(
             icon: const Icon(Icons.lock_outline),
             color: AppColors.leather,
