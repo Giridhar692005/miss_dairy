@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -132,7 +131,7 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
   }
 
   void _changePage(int delta) {
-    final target = (_currentPage + delta).clamp(0, _entries.length - 1);
+    final target = (_currentPage + delta).clamp(0, _entries.length - 1).toInt();
     if (target == _currentPage) return;
     _pageController.animateToPage(
       target,
@@ -214,7 +213,7 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
         double page = _pageController.hasClients
             ? (_pageController.page ?? _currentPage.toDouble())
             : _currentPage.toDouble();
-        final difference = (page - index).clamp(-1.0, 1.0);
+        final difference = (page - index).clamp(-1.0, 1.0).toDouble();
         final angle = difference * 0.42;
         final alignment = difference > 0
             ? Alignment.centerLeft
