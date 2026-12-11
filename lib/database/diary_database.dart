@@ -115,6 +115,17 @@ class DiaryDatabase {
     return dates;
   }
 
+  // Returns only completed diary pages, in chronological book order.
+  Future<List<DiaryEntry>> getDiaryEntries() async {
+    final db = await database;
+    final rows = await db.query(
+      'entries',
+      where: "TRIM(diary_entry) != ''",
+      orderBy: 'date ASC',
+    );
+    return rows.map((row) => DiaryEntry.fromMap(row)).toList();
+  }
+
   Future<void> deleteEntry(String date) async {
     Database db = await database;
 
