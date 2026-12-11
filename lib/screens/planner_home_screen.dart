@@ -7,6 +7,7 @@ import 'day_plan_screen.dart';
 import 'home_screen.dart';
 import 'planner_calendar_screen.dart';
 import 'security_screen.dart';
+import 'diary_book_screen.dart';
 import '../services/language_preference_service.dart';
 
 class MenuTile extends StatelessWidget {
@@ -109,6 +110,10 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
 
   void _openDiary() {
     _openScreen(_buildDiaryScreen);
+  }
+
+  void _openDiaryBook() {
+    _openScreen((context) => const DiaryBookScreen());
   }
 
   void _openSecurity() {
@@ -244,6 +249,12 @@ Future<void> _changeLanguage(String language) async {
               title: 'Enter diary',
               subtitle: 'Write or speak about your day',
               onTap: _openDiary,
+            ),
+            MenuTile(
+              icon: Icons.auto_stories,
+              title: 'View my diary',
+              subtitle: 'Read your written pages like a book',
+              onTap: _openDiaryBook,
             ),
             MenuTile(
               icon: Icons.event_note,
