@@ -7,7 +7,7 @@ class DiaryGenerationService {
 
   Future<String> generateDiaryEntry({
     required String transcript,
-    String language = 'auto',
+    String language = 'english',
   }) async {
     if (transcript.trim().isEmpty) {
       throw Exception('Transcript cannot be empty.');

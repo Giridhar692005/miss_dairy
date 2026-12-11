@@ -12,6 +12,10 @@ import '../services/transcription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/done_dialog.dart';
 import '../widgets/ruled_paper.dart';
+import '../services/language_preference_service.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
 
 class DateScreen extends StatefulWidget {
   final String date; // "2026-12-09"
@@ -191,55 +195,100 @@ class _DateScreenState extends State<DateScreen> {
     });
   }
 
-  Future<void> _stopAndTranscribe() async {
-    String? path = await recorder.stop();
-    if (!mounted) return;
-    setState(() {
-      isRecording = false;
-    });
+Future<void> _stopAndTranscribe() async {
+  String? path = await recorder.stop();
 
-    if (path == null) {
-      _showMessage('Recording failed');
-      return;
-    }
+  if (!mounted) return;
 
-    setState(() {
-      isTranscribing = true;
-    });
+  setState(() {
+    isRecording = false;
+    isTranscribing = true;
+  });
 
-    bool gotText = false;
-    try {
-      TranscriptionResult result = await transcriptionService.transcribe(path);
-      if (!mounted) return;
+  if (path == null) {
+    setState(() => isTranscribing = false);
+    _showMessage('Recording failed');
+    return;
+  }
 
-      String oldText = transcriptController.text.trim();
-      if (oldText.isEmpty) {
-        transcriptController.text = result.text;
-      } else {
-        transcriptController.text = '$oldText ${result.text}';
-      }
-      detectedLanguage = result.language;
-      gotText = result.text.trim().isNotEmpty;
-    } catch (e) {
-      debugPrint('Transcription error: $e');
-      if (!mounted) return;
-      _showMessage('Transcription failed: $e');
+  bool gotText = false;
+
+  try {
+    // 1. Get raw transcription from Whisper
+    TranscriptionResult result =
+        await transcriptionService.transcribe(path);
+
+    if (result.text.trim().isEmpty) {
+      throw Exception('No speech detected');
     }
 
     if (!mounted) return;
-    setState(() {
-      isTranscribing = false;
-      if (gotText) {
-        showTranscript = true;
-      }
-    });
 
-    if (gotText) {
-      await _saveEntry();
-      await _askIfDone();
+    // 2. Get user's preferred writing language
+    final language =
+        await LanguagePreferenceService().getLanguage();
+
+    // 3. Convert transcript using Gemini
+    final formatUrl = Uri.parse(
+      TranscriptionService.serverUrl,
+    ).replace(path: '/format-transcript');
+
+    final response = await http.post(
+      formatUrl,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'transcript': result.text,
+        'language': language,
+      }),
+    ).timeout(const Duration(seconds: 120));
+
+    if (response.statusCode != 200) {
+      throw Exception('Formatting failed: ${response.body}');
+    }
+
+    final data = jsonDecode(response.body);
+    final String formattedText = data['transcript'];
+
+    if (formattedText.trim().isEmpty) {
+      throw Exception('Gemini returned an empty transcript');
+    }
+
+    // 4. Add formatted transcript to the text field
+    String oldText = transcriptController.text.trim();
+
+    if (oldText.isEmpty) {
+      transcriptController.text = formattedText;
+    } else {
+      transcriptController.text = '$oldText $formattedText';
+    }
+
+    detectedLanguage = result.language;
+    gotText = true;
+
+  } catch (e) {
+    debugPrint('Transcription/formatting error: $e');
+
+    if (!mounted) return;
+
+    _showMessage('Processing failed: $e');
+
+  } finally {
+    if (mounted) {
+      setState(() {
+        isTranscribing = false;
+
+        if (gotText) {
+          showTranscript = true;
+        }
+      });
     }
   }
 
+  if (gotText && mounted) {
+    await _saveEntry();
+    await _askIfDone();
+  }
+}
   // ---------- "Is that everything?" and diary generation ----------
 
   Widget _buildDoneDialog(BuildContext context) {
@@ -272,12 +321,8 @@ class _DateScreenState extends State<DateScreen> {
       isGeneratingDiary = true;
     });
 
-    String language = 'auto';
-    if (detectedLanguage.isNotEmpty) {
-      language = detectedLanguage;
-    } else if (existingEntry != null) {
-      language = existingEntry!.language;
-    }
+    final String language =
+    await LanguagePreferenceService().getLanguage();
 
     try {
       String generated = await diaryGenerationService.generateDiaryEntry(

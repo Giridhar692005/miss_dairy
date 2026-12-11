@@ -7,6 +7,7 @@ import 'day_plan_screen.dart';
 import 'home_screen.dart';
 import 'planner_calendar_screen.dart';
 import 'security_screen.dart';
+import '../services/language_preference_service.dart';
 
 class MenuTile extends StatelessWidget {
   final IconData icon;
@@ -117,7 +118,7 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
   void _openPlanTomorrow() {
     _openScreen(_buildTomorrowScreen);
   }
-
+  
   void _openRemember() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -129,6 +130,35 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
       ),
     );
   }
+  final LanguagePreferenceService _languageService =
+    LanguagePreferenceService();
+
+String selectedLanguage = 'english';
+
+@override
+void initState() {
+  super.initState();
+  _loadLanguage();
+}
+
+Future<void> _loadLanguage() async {
+  final language = await _languageService.getLanguage();
+  if (!mounted) return;
+
+  setState(() {
+    selectedLanguage = language;
+  });
+}
+
+Future<void> _changeLanguage(String language) async {
+  await _languageService.setLanguage(language);
+
+  if (!mounted) return;
+
+  setState(() {
+    selectedLanguage = language;
+  });
+}
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +172,26 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
         elevation: 0,
         title: Text(dateTitle, style: AppTheme.heading(size: 20)),
         actions: [
+          PopupMenuButton<String>(
+                 icon: const Icon(Icons.translate, color: AppColors.leather),
+                tooltip: 'Diary language',
+                initialValue: selectedLanguage,
+                onSelected: _changeLanguage,
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'english',
+                    child: Text('English'),
+                  ),
+                  PopupMenuItem(
+                    value: 'hindi',
+                    child: Text('हिन्दी'),
+                  ),
+                  PopupMenuItem(
+                    value: 'hinglish',
+                    child: Text('Hinglish'),
+                  ),
+                ],
+              ),
           IconButton(
             icon: const Icon(Icons.calendar_month_outlined),
             color: AppColors.leather,
