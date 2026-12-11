@@ -122,17 +122,19 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
       _message('There is no diary page for that date');
       return;
     }
+    final spread = index ~/ 2;
     _pageController.animateToPage(
-      index,
+      spread,
       duration: const Duration(milliseconds: 650),
       curve: Curves.easeInOutCubic,
     );
-    setState(() => _currentPage = index);
+    setState(() => _currentPage = spread * 2);
   }
 
   void _changePage(int delta) {
-    final target = (_currentPage + delta).clamp(0, _entries.length - 1).toInt();
-    if (target == _currentPage) return;
+    final spreadCount = (_entries.length / 2).ceil();
+    final target = (_currentPage ~/ 2 + delta).clamp(0, spreadCount - 1).toInt();
+    if (target == _currentPage ~/ 2) return;
     _pageController.animateToPage(
       target,
       duration: const Duration(milliseconds: 650),
@@ -166,20 +168,20 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(48, 28, 26, 24),
+              padding: const EdgeInsets.fromLTRB(30, 24, 14, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     DateFormat('EEEE').format(date),
                     style: AppTheme.handwriting(
-                      size: 20,
+                      size: 16,
                       color: AppColors.inkLight,
                     ),
                   ),
                   Text(
                     DateFormat('d MMMM yyyy').format(date),
-                    style: AppTheme.heading(size: 21, color: AppColors.leather),
+                    style: AppTheme.heading(size: 16, color: AppColors.leather),
                   ),
                   const SizedBox(height: 24),
                   Expanded(
@@ -187,7 +189,7 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
                       physics: const BouncingScrollPhysics(),
                       child: Text(
                         entry.diaryEntry.trim(),
-                        style: AppTheme.handwriting(size: 19),
+                        style: AppTheme.handwriting(size: 15),
                       ),
                     ),
                   ),
@@ -203,6 +205,64 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSpread(int spread) {
+    final leftIndex = spread * 2;
+    final rightIndex = leftIndex + 1;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 18, 8, 14),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildPage(_entries[leftIndex]),
+          ),
+          Container(
+            width: 8,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFBBA987), Color(0x55FFFFFF), Color(0xFFBBA987)],
+              ),
+            ),
+          ),
+          Expanded(
+            child: rightIndex < _entries.length
+                ? _buildPage(_entries[rightIndex])
+                : Container(
+                    margin: const EdgeInsets.fromLTRB(10, 12, 10, 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFBF6EA),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: Center(
+                      child: Text('Miss Dairy', style: AppTheme.heading(size: 20)),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnimatedSpread(int index) {
+    return AnimatedBuilder(
+      animation: _pageController,
+      builder: (context, child) {
+        final page = _pageController.hasClients
+            ? (_pageController.page ?? (_currentPage ~/ 2).toDouble())
+            : (_currentPage ~/ 2).toDouble();
+        final difference = (page - index).clamp(-1.0, 1.0).toDouble();
+        final matrix = Matrix4.identity()
+          ..setEntry(3, 2, 0.0012)
+          ..rotateY(difference * 0.20);
+        return Transform(
+          alignment: difference >= 0 ? Alignment.centerLeft : Alignment.centerRight,
+          transform: matrix,
+          child: child,
+        );
+      },
+      child: _buildSpread(index),
     );
   }
 
@@ -292,12 +352,12 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
                     Expanded(
                       child: PageView.builder(
                         controller: _pageController,
-                        itemCount: _entries.length,
+                        itemCount: (_entries.length / 2).ceil(),
                         onPageChanged: (index) {
-                          setState(() => _currentPage = index);
+                          setState(() => _currentPage = index * 2);
                         },
                         itemBuilder: (context, index) =>
-                            _buildAnimatedPage(index),
+                            _buildAnimatedSpread(index),
                       ),
                     ),
                     Padding(
@@ -329,7 +389,9 @@ class _DiaryBookScreenState extends State<DiaryBookScreen>
                                 ),
                               ),
                               Text(
-                                'Page ${_currentPage + 1} of ${_entries.length}',
+                                'Pages ' + (_currentPage + 1).toString() + '–' +
+                                    ((_currentPage + 2).clamp(1, _entries.length)).toString() +
+                                    ' of ' + _entries.length.toString(),
                                 style: AppTheme.handwriting(
                                   size: 14,
                                   color: AppColors.inkLight,
