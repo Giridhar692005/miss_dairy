@@ -46,23 +46,5 @@ def process_diary_route():
         print(f"Diary processing error: {e}")
         return jsonify({"error": str(e)}), 500
 
-@app.route("/process-diary", methods=["POST"])
-def process_diary_route():
-    data = request.get_json(silent=True) or {}
-
-    transcript = data.get("transcript", "").strip()
-    language = data.get("language", "english")
-
-    if not transcript:
-        return jsonify({"error": "Transcript cannot be empty"}), 400
-
-    try:
-        result = process_diary(transcript, language)
-        return jsonify(result), 200
-
-    except Exception as e:
-        print(f"Diary processing error: {e}")
-        return jsonify({"error": str(e)}), 500
-    
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)

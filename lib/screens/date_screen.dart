@@ -223,19 +223,18 @@ Future<void> _stopAndTranscribe() async {
     final language =
         await LanguagePreferenceService().getLanguage();
 
-    final generated =
-        await diaryGenerationService.generateDiaryEntry(
-      transcript: result.text,
-      language: language,
-    );
+    final processed = await diaryGenerationService.processDiary(
+  transcript: result.text,
+  language: language,
+);
 
-    if (!mounted) return;
+if (!mounted) return;
 
-    setState(() {
-      transcriptController.text = result.text;
-      diaryEntryController.text = generated;
-      showTranscript = true;
-    });
+setState(() {
+  transcriptController.text = processed['transcript']!;
+  diaryEntryController.text = processed['diary_entry']!;
+  showTranscript = true;
+});
 
     await _saveEntry();
   } catch (e) {

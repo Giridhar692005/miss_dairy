@@ -112,59 +112,6 @@ def format_transcript(transcript: str, language: str = "english") -> str:
     return response.text.strip()
 
 def process_diary(transcript: str, language: str = "english") -> dict:
-    if not transcript.strip():
-        raise ValueError("Transcript cannot be empty")
-
-    language_instruction = LANGUAGE_INSTRUCTIONS.get(
-        language, LANGUAGE_INSTRUCTIONS["english"]
-    )
-
-    prompt = f"""
-    You are Miss Diary.
-
-    The user spoke this transcript:
-    {transcript}
-
-    Requested language and script:
-    {language_instruction}
-
-    Return JSON with exactly these two keys:
-    {{
-        "transcript": "A faithful conversion of the spoken words",
-        "diary_entry": "A beautiful first-person diary entry"
-    }}
-
-    Rules:
-    - Both outputs must follow the requested language.
-    - English: natural English.
-    - Hindi: Devanagari script.
-    - Hinglish: Roman script, natural Hindi-English mixing.
-    - Preserve all actual events and emotions.
-    - Never invent information.
-    - The transcript must stay faithful to the original speech.
-    - The diary can improve storytelling without changing facts.
-    """
-
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.7,
-        ),
-    )
-
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty response")
-
-    result = json.loads(response.text)
-
-    if not result.get("transcript") or not result.get("diary_entry"):
-        raise RuntimeError("Gemini returned incomplete diary data")
-
-    return result
-
-def process_diary(transcript: str, language: str = "english") -> dict:
     if not transcript or not transcript.strip():
         raise ValueError("Transcript cannot be empty")
 
