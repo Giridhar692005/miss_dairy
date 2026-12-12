@@ -51,11 +51,10 @@ def transcribe():
     if not audio_bytes:
         return jsonify({"error": "Audio file is empty"}), 400
 
-    mime_type = (
-        audio_file.mimetype
-        or mimetypes.guess_type(audio_file.filename or "")[0]
-        or "audio/mp4"
-    )
+    mime_type = request.files["audio"].mimetype
+
+    if not mime_type or mime_type == "application/octet-stream":
+        mime_type = "audio/mp4"
 
     prompt = """
     Transcribe the supplied audio accurately.

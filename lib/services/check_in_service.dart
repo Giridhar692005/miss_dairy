@@ -13,7 +13,7 @@ class CheckInTarget {
 
 class CheckInService {
   // Today's check-in starts at this hour (24 hour clock)
-  static const int checkInHour = 20;
+  static const int checkInHour = 17;
 
   // Also look this many days back for unanswered tasks
   static const int daysBack = 3;
