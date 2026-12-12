@@ -50,3 +50,4 @@ app.*.map.json
 # Environment variables and secrets
 .env
 backend/.env
+backend/deployment/venv/
