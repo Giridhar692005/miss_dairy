@@ -1,4 +1,5 @@
-from gemini_service import generate_diary_entry, format_transcript, process_diary 
+from gemini_service import generate_diary_entry, format_transcript, process_diary, parse_tasks
+from datetime import datetime
 from flask import Flask, request, jsonify
 from faster_whisper import WhisperModel
 import tempfile
@@ -44,6 +45,30 @@ def process_diary_route():
 
     except Exception as e:
         print(f"Diary processing error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/parse-tasks", methods=["POST"])
+def parse_tasks_route():
+    data = request.get_json(silent=True) or {}
+
+    text = (data.get("text") or "").strip()
+    today = (data.get("today") or "").strip()
+    default_date = (data.get("default_date") or today).strip()
+
+    if not text:
+        return jsonify({"error": "Text cannot be empty"}), 400
+
+    try:
+        datetime.strptime(today, "%Y-%m-%d")
+        datetime.strptime(default_date, "%Y-%m-%d")
+    except ValueError:
+        return jsonify({"error": "Dates must look like YYYY-MM-DD"}), 400
+
+    try:
+        items = parse_tasks(text, today, default_date)
+        return jsonify({"items": items}), 200
+    except Exception as e:
+        print(f"Task parsing error: {e}")
         return jsonify({"error": str(e)}), 500
 
 if __name__ == "__main__":

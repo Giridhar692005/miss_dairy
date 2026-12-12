@@ -4,6 +4,8 @@ import json
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+import re
+from datetime import datetime
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -173,3 +175,89 @@ def process_diary(transcript: str, language: str = "english") -> dict:
         "transcript": formatted_transcript.strip(),
         "diary_entry": diary_entry.strip(),
     }
+TASK_KINDS = {"task", "reminder"}
+
+
+def parse_tasks(text: str, today: str, default_date: str) -> list:
+    if not text or not text.strip():
+        raise ValueError("Text cannot be empty")
+
+    weekday = datetime.strptime(today, "%Y-%m-%d").strftime("%A")
+
+    prompt = f"""
+You organise the plans of a very busy person. The message may be in English,
+Hindi or Hinglish (Hindi in Roman letters) and may mix them.
+
+TODAY is {today} ({weekday}). Use it to work out relative dates such as
+"tomorrow", "kal", "day after tomorrow", "parso", "next Monday",
+"this Friday", "on the 20th".
+DEFAULT DATE for tasks with no date mentioned: {default_date}
+
+Split the message into separate items. For each item return:
+- "title": short and clear, in the SAME language and script the user used.
+  Keep a time phrase in the title if the user said one (for example "Walk at 5 am").
+  Do not translate. Do not invent details.
+- "date": YYYY-MM-DD.
+  For a task with no date mentioned use the DEFAULT DATE.
+  For a reminder with no date mentioned use "".
+- "time": 24-hour "HH:MM" only if the user said a clock time, otherwise "".
+  Use morning/evening words (subah, shaam, raat) to decide am or pm.
+  If am or pm is unclear leave "".
+- "kind": "reminder" if the user says remind me, remember, don't forget, yaad,
+  or it is something to remember rather than something to do and tick off.
+  Otherwise "task".
+
+Return valid JSON in exactly this shape:
+{{"items": [{{"title": "...", "date": "YYYY-MM-DD", "time": "HH:MM", "kind": "task"}}]}}
+If nothing can be extracted return {{"items": []}}.
+
+MESSAGE:
+{text}
+"""
+
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.2,
+        ),
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty response")
+
+    result = json.loads(response.text)
+    if isinstance(result, dict):
+        raw_items = result.get("items", [])
+    else:
+        raw_items = result
+
+    items = []
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+
+        title = str(raw.get("title", "")).strip()
+        if not title:
+            continue
+
+        kind = str(raw.get("kind", "task")).strip().lower()
+        if kind not in TASK_KINDS:
+            kind = "task"
+
+        date = str(raw.get("date", "")).strip()
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+        except ValueError:
+            date = ""
+        if not date and kind == "task":
+            date = default_date
+
+        time = str(raw.get("time", "")).strip()
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time):
+            time = ""
+
+        items.append({"title": title, "date": date, "time": time, "kind": kind})
+
+    return items

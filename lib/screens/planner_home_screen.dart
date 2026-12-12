@@ -9,6 +9,8 @@ import 'planner_calendar_screen.dart';
 import 'security_screen.dart';
 import 'diary_book_screen.dart';
 import '../services/language_preference_service.dart';
+import '../widgets/plan_options_sheet.dart';
+import 'remember_screen.dart';
 
 class MenuTile extends StatelessWidget {
   final IconData icon;
@@ -91,11 +93,6 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
     return const SecurityScreen();
   }
 
-  Widget _buildTomorrowScreen(BuildContext context) {
-    DateTime tomorrow = DateTime.now().add(const Duration(days: 1));
-    return DayPlanScreen(date: formatDate(tomorrow), heading: 'Plan for tomorrow');
-  }
-
   Future<void> _openScreen(WidgetBuilder builder) async {
     await Navigator.push(context, MaterialPageRoute(builder: builder));
     if (!mounted) return;
@@ -119,22 +116,54 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
   void _openSecurity() {
     _openScreen(_buildSecurityScreen);
   }
-
-  void _openPlanTomorrow() {
-    _openScreen(_buildTomorrowScreen);
-  }
   
-  void _openRemember() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.ink,
-        content: Text(
-          'Things to remember is coming soon',
-          style: AppTheme.handwriting(size: 16, color: AppColors.paper),
-        ),
-      ),
+    DateTime? planDay;
+
+  Widget _buildPlanSheet(BuildContext context) {
+    return const PlanOptionsSheet();
+  }
+
+  String _planHeading(DateTime day) {
+    String key = formatDate(day);
+    if (key == formatDate(DateTime.now())) {
+      return 'Plan for today';
+    }
+    if (key == formatDate(DateTime.now().add(const Duration(days: 1)))) {
+      return 'Plan for tomorrow';
+    }
+    return 'Plan for ${DateFormat('EEEE, d MMMM').format(day)}';
+  }
+
+  Widget _buildPlanScreen(BuildContext context) {
+    return DayPlanScreen(
+      date: formatDate(planDay!),
+      heading: _planHeading(planDay!),
     );
   }
+
+  Future<void> _openPlan() async {
+    DateTime? chosen = await showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: _buildPlanSheet,
+    );
+    if (chosen == null) return;
+    if (!mounted) return;
+    planDay = chosen;
+    _openScreen(_buildPlanScreen);
+  }
+
+  Widget _buildRememberScreen(BuildContext context) {
+    return const RememberScreen();
+  }
+
+  void _openRemember() {
+    _openScreen(_buildRememberScreen);
+  }
+
   final LanguagePreferenceService _languageService =
     LanguagePreferenceService();
 
@@ -258,14 +287,14 @@ Future<void> _changeLanguage(String language) async {
             ),
             MenuTile(
               icon: Icons.event_note,
-              title: 'Plan tomorrow',
-              subtitle: 'Set up the next day',
-              onTap: _openPlanTomorrow,
+              title: 'Plan a day',
+              subtitle: 'Today, tomorrow or any date',
+              onTap: _openPlan,
             ),
             MenuTile(
               icon: Icons.push_pin_outlined,
               title: 'Things to remember',
-              subtitle: 'Coming soon',
+              subtitle: 'Speak or type, never forget',
               onTap: _openRemember,
             ),
           ],

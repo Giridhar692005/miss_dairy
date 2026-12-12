@@ -1,43 +1,50 @@
-import 'package:intl/intl.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/task_item.dart';
 import '../utils/time_parser.dart';
 import 'diary_database.dart';
 
 class TaskDatabase {
-  // Reuses the same database connection as the diary
+  static bool _tableChecked = false;
+
+  // Reuses the diary's database connection and creates the table if it is missing
   Future<Database> get _db async {
     DiaryDatabase diaryDb = DiaryDatabase();
-    return await diaryDb.database;
+    Database db = await diaryDb.database;
+    if (!_tableChecked) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS tasks (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          date TEXT NOT NULL,
+          title TEXT NOT NULL,
+          time TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'pending',
+          note TEXT NOT NULL DEFAULT '',
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        )
+      ''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_date ON tasks(date)');
+      _tableChecked = true;
+    }
+    return db;
   }
 
-  Future<void> addTask(String date, String title) async {
+  // If no time is given, tries to find one inside the title ("Walk at 5 am")
+  Future<int> addTask(String date, String title, {String time = ''}) async {
     Database db = await _db;
-    await _insertRaw(
-      db,
-      date,
-      title,
-      TaskStatus.pending,
-      '',
-      DateTime.now().millisecondsSinceEpoch,
-    );
-  }
 
-  Future<void> _insertRaw(
-    Database db,
-    String date,
-    String title,
-    String status,
-    String note,
-    int sortOrder,
-  ) async {
-    await db.insert('tasks', {
+    String finalTime = time;
+    if (finalTime.isEmpty) {
+      finalTime = extractTime(title);
+    }
+
+    return await db.insert('tasks', {
       'date': date,
       'title': title,
-      'time': extractTime(title),
-      'status': status,
-      'note': note,
-      'sort_order': sortOrder,
+      'time': finalTime,
+      'status': TaskStatus.pending,
+      'note': '',
+      'sort_order': DateTime.now().millisecondsSinceEpoch,
       'created_at': DateTime.now().toIso8601String(),
     });
   }
@@ -92,62 +99,5 @@ class TaskDatabase {
       stats[date] = DayStat(total: total, score: score);
     }
     return stats;
-  }
-
-  // TEMPORARY: fills the last 6 days plus today and tomorrow so the calendar
-  // has something to show. Delete this method and its call in main.dart when done testing.
-  Future<void> insertSampleTasksIfEmpty() async {
-    Database db = await _db;
-    List<Map<String, dynamic>> existing = await db.query('tasks', limit: 1);
-    if (existing.isNotEmpty) {
-      return;
-    }
-
-    const String d = TaskStatus.done;
-    const String p = TaskStatus.partial;
-    const String n = TaskStatus.notDone;
-
-    List<String> titles = [
-      'Walk at 5 am',
-      'DSA problems',
-      'Gym at 6 pm',
-      'Call home',
-      'Read 20 pages',
-    ];
-
-    List<List<String>> patterns = [
-      [d, d, d, d, d],
-      [d, d, p, d, n],
-      [d, n, n, p, d],
-      [n, n, d, n, n],
-      [d, d, d, p, d],
-      [p, d, d, d, n],
-    ];
-
-    for (int offset = 1; offset <= patterns.length; offset++) {
-      DateTime day = DateTime.now().subtract(Duration(days: offset));
-      String date = DateFormat('yyyy-MM-dd').format(day);
-      for (int i = 0; i < titles.length; i++) {
-        String status = patterns[offset - 1][i];
-        String note = '';
-        if (status == p) {
-          note = 'About half done';
-        }
-        await _insertRaw(db, date, titles[i], status, note, i);
-      }
-    }
-
-    String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    await _insertRaw(db, today, 'Walk at 5 am', d, '', 0);
-    await _insertRaw(db, today, 'DSA problems', TaskStatus.pending, '', 1);
-    await _insertRaw(db, today, 'Gym at 6 pm', TaskStatus.pending, '', 2);
-    await _insertRaw(db, today, 'Call home', TaskStatus.pending, '', 3);
-
-    String tomorrow = DateFormat('yyyy-MM-dd').format(
-      DateTime.now().add(const Duration(days: 1)),
-    );
-    await _insertRaw(db, tomorrow, 'Walk at 5 am', TaskStatus.pending, '', 0);
-    await _insertRaw(db, tomorrow, 'Lab report', TaskStatus.pending, '', 1);
-    await _insertRaw(db, tomorrow, 'Gym at 6 pm', TaskStatus.pending, '', 2);
   }
 }

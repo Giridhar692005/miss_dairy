@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../database/task_database.dart';
 import '../models/task_item.dart';
 import '../theme/app_theme.dart';
+import 'add_item_sheet.dart';
 import 'task_card.dart';
 
 class DayTasksPanel extends StatefulWidget {
@@ -18,7 +19,7 @@ class _DayTasksPanelState extends State<DayTasksPanel> {
   TaskDatabase taskDb = TaskDatabase();
   List<TaskItem> tasks = [];
   bool isLoading = true;
-  TextEditingController addController = TextEditingController();
+  String errorText = '';
 
   @override
   void initState() {
@@ -26,19 +27,23 @@ class _DayTasksPanelState extends State<DayTasksPanel> {
     _loadTasks();
   }
 
-  @override
-  void dispose() {
-    addController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadTasks() async {
-    List<TaskItem> loaded = await taskDb.getTasksForDate(widget.date);
-    if (!mounted) return;
-    setState(() {
-      tasks = loaded;
-      isLoading = false;
-    });
+    try {
+      List<TaskItem> loaded = await taskDb.getTasksForDate(widget.date);
+      if (!mounted) return;
+      setState(() {
+        tasks = loaded;
+        isLoading = false;
+        errorText = '';
+      });
+    } catch (e) {
+      debugPrint('Load tasks failed: $e');
+      if (!mounted) return;
+      setState(() {
+        isLoading = false;
+        errorText = 'Could not load tasks: $e';
+      });
+    }
   }
 
   void _notifyChanged() {
@@ -47,32 +52,24 @@ class _DayTasksPanelState extends State<DayTasksPanel> {
     }
   }
 
-    Future<void> _addTask(String text) async {
-    String title = text.trim();
-    if (title.isEmpty) {
-      return;
-    }
-
-    try {
-      await taskDb.addTask(widget.date, title);
-      addController.clear();
-      await _loadTasks();
-      _notifyChanged();
-    } catch (e) {
-      debugPrint('Add task failed: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add task: $e')),
-      );
-    }
+  Future<void> _openAddSheet(bool withVoice) async {
+    await showAddItemSheet(
+      context,
+      mode: AddMode.task,
+      date: widget.date,
+      startWithVoice: withVoice,
+    );
+    if (!mounted) return;
+    await _loadTasks();
+    _notifyChanged();
   }
 
-  void _onSubmitted(String text) {
-    _addTask(text);
+  void _onAddTap() {
+    _openAddSheet(false);
   }
 
-  void _onAddPressed() {
-    _addTask(addController.text);
+  void _onSpeakTap() {
+    _openAddSheet(true);
   }
 
   Future<void> _onStatusChanged(TaskItem task, String status, String note) async {
@@ -144,36 +141,34 @@ class _DayTasksPanelState extends State<DayTasksPanel> {
     );
   }
 
-  Widget _buildAddBox() {
-    return Container(
-      padding: const EdgeInsets.only(left: 14, right: 4),
-      decoration: BoxDecoration(
-        color: AppColors.paperDark,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: addController,
-              onSubmitted: _onSubmitted,
-              textInputAction: TextInputAction.done,
-              cursorColor: AppColors.leather,
-              style: AppTheme.handwriting(size: 18),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: 'Add a task (e.g. Walk at 5 am)',
-                hintStyle: AppTheme.handwriting(size: 17, color: AppColors.line),
-              ),
+  Widget _buildAddButtons() {
+    return Row(
+      children: [
+        Expanded(
+          child: ElevatedButton.icon(
+            onPressed: _onAddTap,
+            icon: const Icon(Icons.add),
+            label: Text('Add task', style: AppTheme.heading(size: 15, color: AppColors.paper)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.leather,
+              foregroundColor: AppColors.paper,
+              padding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.add_circle),
-            color: AppColors.leather,
-            onPressed: _onAddPressed,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _onSpeakTap,
+            icon: const Icon(Icons.mic),
+            label: Text('Speak', style: AppTheme.heading(size: 15, color: AppColors.leather)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.leather,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -188,12 +183,23 @@ class _DayTasksPanelState extends State<DayTasksPanel> {
 
     List<Widget> items = [_buildProgress()];
 
-    if (tasks.isEmpty) {
+    if (errorText.isNotEmpty) {
+      items.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            errorText,
+            textAlign: TextAlign.center,
+            style: AppTheme.handwriting(size: 15, color: AppColors.red),
+          ),
+        ),
+      );
+    } else if (tasks.isEmpty) {
       items.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Text(
-            'Nothing planned yet.\nAdd a task below.',
+            'Nothing planned yet.\nTap Add task or Speak.',
             textAlign: TextAlign.center,
             style: AppTheme.handwriting(size: 18, color: AppColors.inkLight),
           ),
@@ -213,7 +219,7 @@ class _DayTasksPanelState extends State<DayTasksPanel> {
     }
 
     items.add(const SizedBox(height: 8));
-    items.add(_buildAddBox());
+    items.add(_buildAddButtons());
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items);
   }
