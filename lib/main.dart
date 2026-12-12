@@ -4,10 +4,11 @@ import 'database/sample_data.dart';
 import 'screens/planner_home_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/lock_gate.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+     await NotificationService.init();
   DiaryDatabase db = DiaryDatabase();
   await insertSampleData(db);
 

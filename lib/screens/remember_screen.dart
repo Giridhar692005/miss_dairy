@@ -6,6 +6,8 @@ import '../models/reminder_item.dart';
 import '../theme/app_theme.dart';
 import '../utils/time_parser.dart';
 import '../widgets/add_item_sheet.dart';
+import '../services/notification_service.dart';
+import '../services/notification_service.dart';
 
 class ReminderTile extends StatelessWidget {
   final ReminderItem item;
@@ -164,8 +166,18 @@ class _RememberScreenState extends State<RememberScreen> {
     _openSheet(true);
   }
 
-  Future<void> _onToggle(ReminderItem item, bool value) async {
+    Future<void> _onToggle(ReminderItem item, bool value) async {
     await reminderDb.setDone(item.id!, value);
+    if (value) {
+      await NotificationService.cancelReminder(item.id!);
+    } else {
+      await NotificationService.scheduleReminder(
+        reminderId: item.id!,
+        title: item.title,
+        date: item.date,
+        time: item.time,
+      );
+    }
     await _load();
   }
 
@@ -181,6 +193,7 @@ class _RememberScreenState extends State<RememberScreen> {
       reminders = remaining;
     });
     await reminderDb.deleteReminder(id);
+    await NotificationService.cancelReminder(id);
   }
 
   Widget _buildList() {

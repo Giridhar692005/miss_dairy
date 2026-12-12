@@ -1,16 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../database/sample_data.dart';
+import '../services/check_in_service.dart';
+import '../services/language_preference_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/day_tasks_panel.dart';
+import '../widgets/plan_options_sheet.dart';
+import 'check_in_screen.dart';
 import 'day_plan_screen.dart';
 import 'home_screen.dart';
 import 'planner_calendar_screen.dart';
-import 'security_screen.dart';
-import 'diary_book_screen.dart';
-import '../services/language_preference_service.dart';
-import '../widgets/plan_options_sheet.dart';
 import 'remember_screen.dart';
+import 'security_screen.dart';
+import '../services/notification_service.dart';
 
 class MenuTile extends StatelessWidget {
   final IconData icon;
@@ -74,11 +77,98 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
   // Changing this number rebuilds today's panel so it reloads from the database
   int refreshCounter = 0;
 
+  LanguagePreferenceService languageService = LanguagePreferenceService();
+  String selectedLanguage = 'english';
+
+  CheckInService checkInService = CheckInService();
+  CheckInTarget? checkIn;
+  String checkInDate = '';
+  Timer? checkInTimer;
+
+  DateTime? planDay;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLanguage();
+    _loadCheckIn();
+    NotificationService.refreshCheckIn();
+    // Looks again every minute, so the message appears at 8 pm even if the app is open
+    checkInTimer = Timer.periodic(const Duration(minutes: 1), _onTick);
+  }
+
+  @override
+  void dispose() {
+    checkInTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onTick(Timer timer) {
+    _loadCheckIn();
+  }
+   
+    void _onTasksChanged() {
+    _loadCheckIn();
+    NotificationService.refreshCheckIn();
+  }
+
+  void _testNotification() {
+    NotificationService.test();
+  }
+  // ---------- Loading ----------
+
+  Future<void> _loadLanguage() async {
+    String language = await languageService.getLanguage();
+    if (!mounted) return;
+    setState(() {
+      selectedLanguage = language;
+    });
+  }
+
+
+  Future<void> _changeLanguage(String language) async {
+    await languageService.setLanguage(language);
+    if (!mounted) return;
+    setState(() {
+      selectedLanguage = language;
+    });
+  }
+
+  Future<void> _loadCheckIn() async {
+    try {
+      CheckInTarget? target = await checkInService.findTarget();
+      if (!mounted) return;
+      setState(() {
+        checkIn = target;
+      });
+    } catch (e) {
+      debugPrint('Check-in lookup failed: $e');
+    }
+  }
+
+  Future<void> _dismissCheckIn() async {
+    if (checkIn == null) return;
+    await checkInService.dismiss(checkIn!.date);
+    await _loadCheckIn();
+  }
+
+  // ---------- Navigation ----------
+
   String _greeting() {
     int hour = DateTime.now().hour;
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
+  }
+
+  Future<void> _openScreen(WidgetBuilder builder) async {
+    await Navigator.push(context, MaterialPageRoute(builder: builder));
+    if (!mounted) return;
+    setState(() {
+      refreshCounter = refreshCounter + 1;
+    });
+    await _loadCheckIn();
+    await NotificationService.refreshCheckIn();
   }
 
   Widget _buildCalendarScreen(BuildContext context) {
@@ -93,31 +183,13 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
     return const SecurityScreen();
   }
 
-  Future<void> _openScreen(WidgetBuilder builder) async {
-    await Navigator.push(context, MaterialPageRoute(builder: builder));
-    if (!mounted) return;
-    setState(() {
-      refreshCounter = refreshCounter + 1;
-    });
+  Widget _buildRememberScreen(BuildContext context) {
+    return const RememberScreen();
   }
 
-  void _openCalendar() {
-    _openScreen(_buildCalendarScreen);
+  Widget _buildCheckInScreen(BuildContext context) {
+    return CheckInScreen(date: checkInDate);
   }
-
-  void _openDiary() {
-    _openScreen(_buildDiaryScreen);
-  }
-
-  void _openDiaryBook() {
-    _openScreen((context) => const DiaryBookScreen());
-  }
-
-  void _openSecurity() {
-    _openScreen(_buildSecurityScreen);
-  }
-  
-    DateTime? planDay;
 
   Widget _buildPlanSheet(BuildContext context) {
     return const PlanOptionsSheet();
@@ -141,6 +213,28 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
     );
   }
 
+  void _openCalendar() {
+    _openScreen(_buildCalendarScreen);
+  }
+
+  void _openDiary() {
+    _openScreen(_buildDiaryScreen);
+  }
+
+  void _openSecurity() {
+    _openScreen(_buildSecurityScreen);
+  }
+
+  void _openRemember() {
+    _openScreen(_buildRememberScreen);
+  }
+
+  void _openCheckIn() {
+    if (checkIn == null) return;
+    checkInDate = checkIn!.date;
+    _openScreen(_buildCheckInScreen);
+  }
+
   Future<void> _openPlan() async {
     DateTime? chosen = await showModalBottomSheet<DateTime>(
       context: context,
@@ -156,43 +250,72 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
     _openScreen(_buildPlanScreen);
   }
 
-  Widget _buildRememberScreen(BuildContext context) {
-    return const RememberScreen();
+  // ---------- UI ----------
+
+  List<PopupMenuEntry<String>> _buildLanguageItems(BuildContext context) {
+    return <PopupMenuEntry<String>>[
+      const PopupMenuItem<String>(value: 'english', child: Text('English')),
+      const PopupMenuItem<String>(value: 'hindi', child: Text('हिन्दी')),
+      const PopupMenuItem<String>(value: 'hinglish', child: Text('Hinglish')),
+    ];
   }
 
-  void _openRemember() {
-    _openScreen(_buildRememberScreen);
+  String _checkInDayLabel(String date) {
+    if (date == formatDate(DateTime.now())) {
+      return 'today';
+    }
+    if (date == formatDate(DateTime.now().subtract(const Duration(days: 1)))) {
+      return 'yesterday';
+    }
+    return DateFormat('EEEE').format(DateTime.parse(date));
   }
 
-  final LanguagePreferenceService _languageService =
-    LanguagePreferenceService();
+  Widget _buildCheckInBanner() {
+    CheckInTarget target = checkIn!;
+    String count = '${target.pendingCount} tasks';
+    if (target.pendingCount == 1) {
+      count = '1 task';
+    }
 
-String selectedLanguage = 'english';
-
-@override
-void initState() {
-  super.initState();
-  _loadLanguage();
-}
-
-Future<void> _loadLanguage() async {
-  final language = await _languageService.getLanguage();
-  if (!mounted) return;
-
-  setState(() {
-    selectedLanguage = language;
-  });
-}
-
-Future<void> _changeLanguage(String language) async {
-  await _languageService.setLanguage(language);
-
-  if (!mounted) return;
-
-  setState(() {
-    selectedLanguage = language;
-  });
-}
+    return GestureDetector(
+      onTap: _openCheckIn,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+        decoration: BoxDecoration(
+          color: AppColors.leather,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.chat_bubble_outline, color: AppColors.paper, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'What about your tasks?',
+                    style: AppTheme.heading(size: 17, color: AppColors.paper),
+                  ),
+                  Text(
+                    '$count from ${_checkInDayLabel(target.date)} still open. Tap to check in.',
+                    style: AppTheme.handwriting(size: 15, color: AppColors.paper),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, color: AppColors.paper),
+              tooltip: 'Dismiss',
+              onPressed: _dismissCheckIn,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,25 +330,12 @@ Future<void> _changeLanguage(String language) async {
         title: Text(dateTitle, style: AppTheme.heading(size: 20)),
         actions: [
           PopupMenuButton<String>(
-                 icon: const Icon(Icons.translate, color: AppColors.leather),
-                tooltip: 'Diary language',
-                initialValue: selectedLanguage,
-                onSelected: _changeLanguage,
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'english',
-                    child: Text('English'),
-                  ),
-                  PopupMenuItem(
-                    value: 'hindi',
-                    child: Text('हिन्दी'),
-                  ),
-                  PopupMenuItem(
-                    value: 'hinglish',
-                    child: Text('Hinglish'),
-                  ),
-                ],
-              ),
+            icon: const Icon(Icons.translate, color: AppColors.leather),
+            tooltip: 'Diary language',
+            initialValue: selectedLanguage,
+            onSelected: _changeLanguage,
+            itemBuilder: _buildLanguageItems,
+          ),
           IconButton(
             icon: const Icon(Icons.calendar_month_outlined),
             color: AppColors.leather,
@@ -243,8 +353,12 @@ Future<void> _changeLanguage(String language) async {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_greeting(), style: AppTheme.handwriting(size: 22, color: AppColors.inkLight)),
+            Text(
+              _greeting(),
+              style: AppTheme.handwriting(size: 22, color: AppColors.inkLight),
+            ),
             const SizedBox(height: 12),
+            if (checkIn != null) _buildCheckInBanner(),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
@@ -268,7 +382,15 @@ Future<void> _changeLanguage(String language) async {
                   DayTasksPanel(
                     key: ValueKey(refreshCounter),
                     date: formatDate(now),
+                    onChanged: _onTasksChanged,
                   ),
+              GestureDetector(
+              onLongPress: _testNotification,
+              child: Text(
+                _greeting(),
+                style: AppTheme.handwriting(size: 22, color: AppColors.inkLight),
+              ),
+            ),
                 ],
               ),
             ),
@@ -278,12 +400,6 @@ Future<void> _changeLanguage(String language) async {
               title: 'Enter diary',
               subtitle: 'Write or speak about your day',
               onTap: _openDiary,
-            ),
-            MenuTile(
-              icon: Icons.auto_stories,
-              title: 'View my diary',
-              subtitle: 'Read your written pages like a book',
-              onTap: _openDiaryBook,
             ),
             MenuTile(
               icon: Icons.event_note,

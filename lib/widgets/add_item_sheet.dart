@@ -12,6 +12,7 @@ import '../services/transcription_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/task_colors.dart';
 import '../utils/time_parser.dart';
+import '../services/notification_service.dart';
 
 enum AddMode { task, reminder }
 
@@ -158,7 +159,14 @@ class _AddItemSheetState extends State<AddItemSheet> {
         await taskDb.addTask(chosenDate, text);
         lines.add('${_dateLabel(chosenDate)}: $text');
       } else {
-        await reminderDb.addReminder(text, '', extractTime(text));
+                String reminderTime = extractTime(text);
+        int reminderId = await reminderDb.addReminder(text, '', reminderTime);
+        await NotificationService.scheduleReminder(
+          reminderId: reminderId,
+          title: text,
+          date: '',
+          time: reminderTime,
+        );
         lines.add('Reminder: $text');
       }
 
@@ -297,7 +305,13 @@ class _AddItemSheetState extends State<AddItemSheet> {
       for (int i = 0; i < items.length; i++) {
         ParsedItem item = items[i];
         if (item.kind == 'reminder') {
-          await reminderDb.addReminder(item.title, item.date, item.time);
+                    int reminderId = await reminderDb.addReminder(item.title, item.date, item.time);
+          await NotificationService.scheduleReminder(
+            reminderId: reminderId,
+            title: item.title,
+            date: item.date,
+            time: item.time,
+          );
           lines.add('Reminder: ${item.title}${_whenText(item.date, item.time)}');
         } else {
           String date = item.date;

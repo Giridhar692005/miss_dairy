@@ -100,4 +100,30 @@ class TaskDatabase {
     }
     return stats;
   }
+    Future<List<TaskItem>> getPendingTasks(String date) async {
+    Database db = await _db;
+    List<Map<String, dynamic>> rows = await db.query(
+      'tasks',
+      where: 'date = ? AND status = ?',
+      whereArgs: [date, TaskStatus.pending],
+      orderBy: "(time = '') ASC, time ASC, sort_order ASC",
+    );
+
+    List<TaskItem> tasks = [];
+    for (int i = 0; i < rows.length; i++) {
+      tasks.add(TaskItem.fromMap(rows[i]));
+    }
+    return tasks;
+  }
+
+  // True if a task for [date] was added at or after [sinceIso] (an ISO time string)
+  Future<bool> hasTasksCreatedSince(String date, String sinceIso) async {
+    Database db = await _db;
+    List<Map<String, dynamic>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM tasks WHERE date = ? AND created_at >= ?',
+      [date, sinceIso],
+    );
+    int count = rows.first['c'] as int;
+    return count > 0;
+  }
 }
