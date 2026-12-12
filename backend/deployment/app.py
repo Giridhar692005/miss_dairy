@@ -55,7 +55,8 @@ def transcribe():
 
     if not mime_type or mime_type == "application/octet-stream":
         mime_type = "audio/mp4"
-
+    print("Received MIME:", audio_file.mimetype)
+    print("Final MIME sent to Gemini:", mime_type)
     prompt = """
     Transcribe the supplied audio accurately.
 
