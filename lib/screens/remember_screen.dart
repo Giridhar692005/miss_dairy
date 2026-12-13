@@ -7,7 +7,6 @@ import '../theme/app_theme.dart';
 import '../utils/time_parser.dart';
 import '../widgets/add_item_sheet.dart';
 import '../services/notification_service.dart';
-import '../services/notification_service.dart';
 
 class ReminderTile extends StatelessWidget {
   final ReminderItem item;
