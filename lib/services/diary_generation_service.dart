@@ -3,10 +3,7 @@ import 'package:http/http.dart' as http;
 
 class DiaryGenerationService {
   static const String processUrl =
-      'http://127.0.0.1:5000/process-diary';
-
-  static const String diaryUrl =
-      'http://127.0.0.1:5000/generate-diary';
+    'https://miss-dairy-backend.onrender.com/process-diary';
 
   Future<Map<String, String>> processDiary({
     required String transcript,
@@ -51,26 +48,14 @@ class DiaryGenerationService {
 
   // Retained temporarily for existing date_screen.dart calls.
   Future<String> generateDiaryEntry({
-    required String transcript,
-    String language = 'english',
-  }) async {
-    final response = await http
-        .post(
-          Uri.parse(diaryUrl),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'transcript': transcript,
-            'language': language,
-          }),
-        )
-        .timeout(const Duration(seconds: 120));
+  required String transcript,
+  String language = 'english',
+}) async {
+  final result = await processDiary(
+    transcript: transcript,
+    language: language,
+  );
 
-    final data = jsonDecode(response.body);
-
-    if (response.statusCode != 200) {
-      throw Exception(data['error'] ?? 'Diary generation failed.');
-    }
-
-    return data['diary_entry'];
-  }
+  return result['diary_entry']!;
+}
 }

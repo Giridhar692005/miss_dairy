@@ -16,7 +16,8 @@ class ParsedItem {
 }
 
 class TaskAiService {
-  static const String parseUrl = 'http://127.0.0.1:5000/parse-tasks';
+  static const String parseUrl =
+    'https://miss-dairy-backend.onrender.com/parse-tasks';
 
   Future<List<ParsedItem>> parse({
     required String text,
