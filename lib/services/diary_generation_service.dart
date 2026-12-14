@@ -1,10 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-
+import 'server_wake_service.dart';
 class DiaryGenerationService {
   static const String processUrl =
-    'https://miss-dairy-backend.onrender.com/process-diary';
-
+    '${ServerWakeService.baseUrl}/process-diary';
   Future<Map<String, String>> processDiary({
     required String transcript,
     required String language,
@@ -50,7 +49,7 @@ class DiaryGenerationService {
   Future<String> generateDiaryEntry({
   required String transcript,
   String language = 'english',
-}) async {
+  }) async {
   final result = await processDiary(
     transcript: transcript,
     language: language,

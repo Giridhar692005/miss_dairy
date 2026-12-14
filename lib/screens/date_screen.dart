@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/done_dialog.dart';
 import '../widgets/ruled_paper.dart';
 import '../services/language_preference_service.dart';
+import 'package:miss_dairy/services/local_whisper_service.dart';
 
 
 class DateScreen extends StatefulWidget {
@@ -29,7 +30,7 @@ class _DateScreenState extends State<DateScreen> {
   TranscriptionService transcriptionService = TranscriptionService();
   DiaryGenerationService diaryGenerationService = DiaryGenerationService();
   AudioRecorder recorder = AudioRecorder();
-
+  
   DiaryEntry? existingEntry;
   bool isLoading = true;
   bool isRecording = false;
@@ -46,6 +47,9 @@ class _DateScreenState extends State<DateScreen> {
   Timer? saveTimer;
   TextEditingController transcriptController = TextEditingController();
   TextEditingController diaryEntryController = TextEditingController();
+
+  final LocalWhisperService localWhisperService =
+    LocalWhisperService();
 
   @override
   void initState() {
@@ -210,7 +214,36 @@ Future<void> _stopAndTranscribe() async {
   }
 
   try {
-    final result = await transcriptionService.transcribe(path);
+    TranscriptionResult result;
+
+    // PRIMARY: Local Whisper
+    try {
+      await localWhisperService.initialize();
+
+      final localText =
+          await localWhisperService.transcribeFile(path);
+
+      if (localText.trim().isEmpty) {
+        throw Exception('Local Whisper returned empty transcription');
+      }
+
+      result = TranscriptionResult(
+        text: localText.trim(),
+        language: 'auto',
+      );
+
+      debugPrint('Transcription completed using Local Whisper');
+    }
+
+    // FALLBACK: Existing cloud Whisper service
+    catch (localError) {
+      debugPrint('Local Whisper failed: $localError');
+      debugPrint('Switching to cloud transcription...');
+
+      result = await transcriptionService.transcribe(path);
+
+      debugPrint('Transcription completed using cloud service');
+    }
 
     if (result.text.trim().isEmpty) {
       throw Exception('No speech detected');
@@ -224,21 +257,23 @@ Future<void> _stopAndTranscribe() async {
         await LanguagePreferenceService().getLanguage();
 
     final processed = await diaryGenerationService.processDiary(
-  transcript: result.text,
-  language: language,
-);
+      transcript: result.text,
+      language: language,
+    );
 
-if (!mounted) return;
+    if (!mounted) return;
 
-setState(() {
-  transcriptController.text = processed['transcript']!;
-  diaryEntryController.text = processed['diary_entry']!;
-  showTranscript = true;
-});
+    setState(() {
+      transcriptController.text = processed['transcript']!;
+      diaryEntryController.text = processed['diary_entry']!;
+      showTranscript = true;
+    });
 
     await _saveEntry();
+
   } catch (e) {
     debugPrint('Processing error: $e');
+
     if (mounted) {
       _showMessage('Processing failed: $e');
     }

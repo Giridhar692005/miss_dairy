@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-
+import 'server_wake_service.dart';
 class ParsedItem {
   String title;
   String date; // "YYYY-MM-DD", or "" for a reminder with no date
@@ -16,8 +16,8 @@ class ParsedItem {
 }
 
 class TaskAiService {
-  static const String parseUrl =
-    'https://miss-dairy-backend.onrender.com/parse-tasks';
+ static const String parseUrl =
+    '${ServerWakeService.baseUrl}/parse-tasks';
 
   Future<List<ParsedItem>> parse({
     required String text,

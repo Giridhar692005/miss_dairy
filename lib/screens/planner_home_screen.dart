@@ -15,6 +15,7 @@ import 'remember_screen.dart';
 import 'security_screen.dart';
 import 'diary_book_screen.dart';
 import '../services/notification_service.dart';
+import '../services/server_wake_service.dart';
 
 class MenuTile extends StatelessWidget {
   final IconData icon;
@@ -89,14 +90,16 @@ class _PlannerHomeScreenState extends State<PlannerHomeScreen> {
   Timer? checkInTimer;
 
   DateTime? planDay;
-
+  final ServerWakeService serverWakeService =
+    ServerWakeService();
   @override
   void initState() {
     super.initState();
+    serverWakeService.wake();
     _loadLanguage();
     _loadCheckIn();
     NotificationService.refreshCheckIn();
-
+    
     checkInTimer = Timer.periodic(
       const Duration(minutes: 1),
       _onTick,
